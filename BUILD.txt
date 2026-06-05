@@ -1,0 +1,16 @@
+Build instructions
+
+1. Open PowerShell in this folder.
+2. Run:
+
+   powershell -ExecutionPolicy Bypass -File .\build.ps1
+
+3. The single-file exe will be created under:
+
+   .\bin\Release\net8.0-windows\win-x64\publish\Windows11GamingOptimizer.exe
+
+Notes
+
+- The build script checks for .NET SDK 8.
+- If the SDK is missing and winget is available, the script asks before installing Microsoft.DotNet.SDK.8 from the winget source.
+- The app itself runs as normal user first, then requests one UAC elevation only after the user confirms.

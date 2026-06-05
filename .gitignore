@@ -1,0 +1,24 @@
+# Build outputs
+bin/
+obj/
+publish/
+*.exe
+*.dll
+*.pdb
+*.deps.json
+*.runtimeconfig.json
+
+# Visual Studio / VS Code local state
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Logs and local runtime files
+*.log
+Windows11GamingOptimizer-crash.log
+logs/
+
+# OS files
+Thumbs.db
+Desktop.ini
