@@ -82,14 +82,6 @@ Autoruns 只从 Microsoft Sysinternals HTTPS 地址下载，保存到 ProgramDat
 
 MSI Afterburner 优先使用可见、交互式 `winget` 安装；如果没有 winget，只打开 MSI 官方页面，不会自动运行下载的安装器。
 
-## 截图
-
-截图占位：
-
-- 主控制面板
-- 运行前提示
-- 备份恢复按钮
-- Windows Update 暂停模式
 
 ## 构建
 
