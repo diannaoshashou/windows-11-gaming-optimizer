@@ -1,12 +1,5 @@
-using Microsoft.Win32;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO.Compression;
-using System.Net.Http;
-using System.Security.Principal;
-using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace Windows11GamingOptimizer;
 
@@ -17,9 +10,10 @@ internal sealed class ConfirmForm : Form
     public ConfirmForm(LaunchContext context)
     {
         this.context = context;
-        Text = "Windows 11 Gaming Optimizer";
+
+        Text = "Windows 11 Gaming Optimizer - 运行前确认";
         StartPosition = FormStartPosition.CenterScreen;
-        Width = 760;
+        Width = 780;
         Height = 560;
         MinimizeBox = false;
         MaximizeBox = false;
@@ -27,9 +21,9 @@ internal sealed class ConfirmForm : Form
 
         var title = new Label
         {
-            Text = "Windows 11 Gaming Optimizer",
+            Text = "运行前确认",
             Dock = DockStyle.Top,
-            Height = 44,
+            Height = 52,
             Font = new Font(Font.FontFamily, 16, FontStyle.Bold),
             TextAlign = ContentAlignment.MiddleLeft,
             Padding = new Padding(16, 0, 16, 0)
@@ -57,14 +51,17 @@ internal sealed class ConfirmForm : Form
         var panel = new FlowLayoutPanel
         {
             Dock = DockStyle.Bottom,
-            Height = 64,
+            Height = 68,
             FlowDirection = FlowDirection.RightToLeft,
             Padding = new Padding(12)
         };
 
-        var ok = new Button { Text = "同意并继续", Width = 130, Height = 34 };
-        var cancel = new Button { Text = "取消", Width = 100, Height = 34 };
-        ok.Click += (_, _) => ElevateAndExit();
+        var continueText = ProcessTools.IsAdministrator()
+            ? "我理解，进入控制面板"
+            : "我理解，并请求管理员权限";
+        var ok = new Button { Text = continueText, Width = 190, Height = 36 };
+        var cancel = new Button { Text = "取消", Width = 100, Height = 36 };
+        ok.Click += (_, _) => ContinueAfterWarning();
         cancel.Click += (_, _) => Close();
 
         panel.Controls.Add(ok);
@@ -77,51 +74,47 @@ internal sealed class ConfirmForm : Form
     private static string BuildConfirmText()
     {
         return """
-        1. 工具说明
+        这个工具会修改 Windows 设置。请先阅读并确认：
 
-        这个工具会尝试做一组常见的游戏性能优化。
-        点击“同意并继续”后，Windows 会弹出一次正常 UAC。
-        管理员确认后，程序会自动执行优化流程。
+        - 本工具会修改 Windows 游戏、注册表、电源计划、更新、临时文件或外部工具相关设置。
+        - 某些项目可能降低安全性，例如关闭 VBS / 内存完整性。
+        - 某些更改可能需要重启后才会完全生效。
+        - 支持备份的注册表更改会先创建 .reg 导出和 JSON 状态备份。
+        - 你可以在主控制面板中查看日志、打开备份文件夹，并恢复最近一次备份。
+        - 在正式执行系统修改前，建议你先手动创建 Windows 系统还原点。
 
+        继续后不会自动执行优化。你会进入主控制面板，逐项勾选并手动运行。
 
-        2. 自动优化项目
+        默认勾选的项目只包含保守项目：
+        - 启用 Windows 游戏模式
+        - 启用 High Performance / Ultimate Performance 电源计划
+        - 打开图形设置指导
+        - 打开启动应用指导
 
-        - 开启 Windows 游戏模式
-        - 启用 Ultimate Performance 电源计划，失败则启用 High Performance
-        - 优化 Microsoft Edge 启动、后台运行和图形加速设置
-        - 尝试关闭 VBS / 内存完整性
-        - 弹出窗口让你选择 Windows Update 暂停天数或截止日期，最多 70 天
+        不会默认勾选的项目包括：
+        - 关闭 VBS / 内存完整性
+        - 暂停 Windows Update
+        - 移除 Edge Game Assist
+        - 清理临时文件
+        - 安装或启动 MSI Afterburner
+        - 下载并启动 Autoruns
 
-
-        3. 需要用户二次确认的项目
-
-        - 清理用户临时目录和 Windows 临时目录
-        - 尝试移除 Edge Game Assist
-
-        如果你在二次确认窗口里点击取消，程序会跳过该项并继续下一步。
-
-
-        4. 会打开给用户查看的页面或工具
-
-        - Windows 游戏模式
-        - Windows 图形默认设置
-        - Windows 启动应用设置
-        - Microsoft Sysinternals Autoruns
-        - MSI Afterburner 安装界面或下载页面
-        - Windows 安全中心
-        - Windows Update 暂停日期选择窗口
-
-        每打开一个页面或工具后，程序会暂停。
-        你可以随时点击“继续下一步”，不会一次性弹出所有窗口。
-
-
-        5. 重要提示
-
-        - 关闭 VBS / 内存完整性可能降低系统安全防护。
-        - VBS、图形设置、电源计划和更新策略通常需要重启后才完全生效。
-        - 任意单项失败不会中断整个流程，失败会写入日志。
-        - 程序结束后会显示本次修改内容和手动恢复建议。
+        如果你不同意这些风险，请点击“取消”。
         """;
+    }
+
+    private void ContinueAfterWarning()
+    {
+        if (!ProcessTools.IsAdministrator())
+        {
+            ElevateAndExit();
+            return;
+        }
+
+        Hide();
+        using var dashboard = new OptimizerForm(context);
+        dashboard.ShowDialog(this);
+        Close();
     }
 
     private void ElevateAndExit()
@@ -149,11 +142,11 @@ internal sealed class ConfirmForm : Form
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            MessageBox.Show("用户取消了 UAC，未执行任何修改。", "Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("你取消了 UAC。本工具没有执行任何修改。", "已取消", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("无法请求管理员权限：" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show("无法请求管理员权限：" + ex.Message, "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }

@@ -1,67 +1,123 @@
 # Windows 11 Gaming Optimizer
 
-一个面向普通 Windows 用户的游戏优化工具原型。
+Windows 11 Gaming Optimizer 是一个 WinForms 桌面工具，用来把常见的游戏相关 Windows 设置集中到一个可审计、可选择、可回滚的控制面板里。
 
-目标是把常见的游戏性能优化操作做成一个简单、可审计、失败不中断的 WinForms 桌面程序。
+这是学生项目，不是商业安全产品。程序可能需要管理员权限；运行前请先阅读提示，并建议手动创建 Windows 系统还原点。
 
-> 这是一个学生项目。代码公开是为了学习、交流和接受改进建议，不提供商业授权。
+## 它会做什么
 
-## 下载 exe
+- 显示运行前风险提示，不会直接进入优化流程。
+- 用菜单/清单方式展示每个项目，用户自己勾选后执行。
+- 默认只勾选保守项目：Windows 游戏模式、电源计划、图形设置指导、启动应用指导。
+- 对高风险、破坏性、降低安全性的项目每次单独确认。
+- 在支持的注册表更改前创建 `.reg` 导出和 JSON 状态备份。
+- 支持恢复最近一次备份的注册表值。
+- 将日志写入 `%LOCALAPPDATA%\Windows11GamingOptimizer\logs\`。
 
-普通用户不需要自己编译。
+## 它不会做什么
 
-请在仓库右侧的 **Releases** 页面下载最新版本：
+- 不会自动连续执行所有优化。
+- 不会静默关闭安全功能。
+- 不会静默暂停 Windows Update。
+- 不会静默安装第三方软件。
+- 不会修改 Edge 登录状态、Cookies、Preferences 或 User Data。
+- 不会用 Base64 混淆命令。
+- 不会在签名验证失败时启动下载的 Autoruns。
 
-https://github.com/diannaoshashou/windows-11-gaming-optimizer/releases
+## 风险表
 
-## 主要功能
+| 项目 | 默认勾选 | 风险 | 回滚 |
+| --- | --- | --- | --- |
+| 启用 Windows 游戏模式 | 是 | Low | 可恢复注册表值 |
+| 启用 High/Ultimate Performance 电源计划 | 是 | Low | 手动切回原电源计划 |
+| 打开图形设置指导 | 是 | Manual | 不适用 |
+| 打开启动应用指导 | 是 | Manual | 不适用 |
+| 清理 Edge 管理策略提示 | 否 | Medium | 可恢复注册表值 |
+| 清理临时文件 | 否 | High | 通常不可恢复 |
+| 移除 Edge Game Assist | 否 | High | 需从官方入口重新安装 |
+| 下载并启动 Autoruns | 否 | High | 删除工具目录 |
+| 安装或打开 MSI Afterburner | 否 | High | 从 Windows 应用设置卸载 |
+| 关闭 VBS / 内存完整性 | 否 | Security-reducing | 可恢复注册表值，也可手动重新开启 |
+| 暂停 Windows Update | 否 | High | 可恢复/清理暂停值 |
+| Windows Update Policy mode | 否 | High | 可清理策略值；可能显示 “Managed by your organization” |
 
-- 普通权限启动时先显示确认窗口。
-- 用户同意后，通过正常 UAC 以管理员权限重新启动。
-- 管理员模式下自动执行优化流程。
-- 每个步骤都独立 try/catch，失败会写入日志，不中断后续步骤。
-- 完成后显示成功项、失败项、日志路径和手动恢复建议。
+## Edge 说明
 
-目前包含的优化项：
+旧版本可能写入了 `HKCU\Software\Policies\Microsoft\Edge` 下的性能策略值，导致 Edge 显示 “Managed by your organization”。当前版本提供“清理 Edge 管理策略提示”项目，只删除本工具旧版本写入的这些策略值，不会删除 Cookies、登录状态、Preferences 或 User Data。
 
-- 开启 Windows 游戏模式。
-- 启用 Ultimate Performance 电源计划，失败则启用 High Performance。
-- 优化 Microsoft Edge 启动、后台运行和图形加速设置。
-- 清理用户临时目录和 Windows 临时目录，执行前会二次确认。
-- 尝试移除 Edge Game Assist，执行前会二次确认。
-- 打开图形设置、启动应用设置、Windows 安全中心和 Windows Update。
-- 下载并启动 Microsoft Sysinternals Autoruns。
-- 使用 winget 可见安装 MSI Afterburner，失败时打开 MSI 官方页面。
-- 尝试关闭 VBS / 内存完整性。
-- 让用户自定义 Windows Update 暂停天数或截止日期。
+## 备份和恢复
 
-## 风险提示
+每次支持备份的注册表动作都会创建一个会话目录：
 
-这个工具会修改系统设置。运行前建议创建系统还原点。
+```text
+%LOCALAPPDATA%\Windows11GamingOptimizer\backups\yyyyMMdd-HHmmss\
+```
 
-需要特别注意：
+目录内包含：
 
-- 关闭 VBS / 内存完整性可能降低系统安全防护。
-- 清理临时文件通常不可恢复。
-- 暂停 Windows Update 会影响安全补丁接收。
-- 部分设置需要重启后才会完全生效。
-- 不同 Windows 版本可能对某些设置有不同限制，最终状态以系统设置页面显示为准。
+- `.reg`：相关注册表键导出。
+- `state.json`：每个注册表值的原始值、原始类型、新值、是否原本缺失、恢复状态和备注。
+
+点击“恢复之前设置”会列出备份会话，并恢复最新会话。原值存在时按原类型写回；原值缺失时删除该值。
+
+## Windows Update 暂停
+
+默认模式只写入非 Policy 的 Windows Update 暂停状态值，尽量接近 Windows 设置里的手动暂停行为。
+
+Advanced / Policy mode 会写入：
+
+```text
+HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate
+```
+
+这可能导致 Windows Update 显示 “Managed by your organization”。如果出现该提示，请使用“清除 Windows Update 暂停/策略设置”。
+
+## VBS / 内存完整性警告
+
+关闭 VBS / 内存完整性会降低系统安全防护。除非你明确理解风险，否则不要运行该项目。运行前程序会尝试创建 Windows 系统还原点，并创建注册表备份。
+
+## Autoruns 和 MSI Afterburner
+
+Autoruns 只从 Microsoft Sysinternals HTTPS 地址下载，保存到 ProgramData 下的受控目录，并在启动前验证 Authenticode 签名和 Microsoft/Sysinternals 发布者。
+
+MSI Afterburner 优先使用可见、交互式 `winget` 安装；如果没有 winget，只打开 MSI 官方页面，不会自动运行下载的安装器。
+
+## 截图
+
+截图占位：
+
+- 主控制面板
+- 运行前提示
+- 备份恢复按钮
+- Windows Update 暂停模式
 
 ## 构建
 
 需要 Windows 10/11 和 .NET SDK 8。
 
-在项目目录运行：
-
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-构建后的单文件 exe 会生成到：
+构建后的单文件 EXE：
 
 ```text
 bin\Release\net8.0-windows\win-x64\publish\Windows11GamingOptimizer.exe
 ```
+
+## 校验发布 SHA256
+
+```powershell
+Get-FileHash .\bin\Release\net8.0-windows\win-x64\publish\Windows11GamingOptimizer.exe -Algorithm SHA256
+```
+
+发布说明中应包含：
+
+```text
+This EXE was built from commit <commit hash>
+```
+
+当前 EXE 未实现代码签名，因此 Windows 可能显示未知发布者警告。
 
 ## 代码结构
 
@@ -75,21 +131,6 @@ build.ps1
 BUILD.txt
 ```
 
-- `Program.cs`：程序入口和全局异常兜底。
-- `Models/`：运行上下文和任务结果模型。
-- `Forms/`：确认窗口、进度窗口、风险确认窗口和 Windows Update 暂停窗口。
-- `Services/`：优化任务、注册表工具、进程工具、文件清理和下载目录检测。
-
-## 参与改进
-
-欢迎通过 Issue 和 Pull Request 提建议或修代码。
-
-请不要直接请求仓库写权限。更推荐的方式是 fork 仓库，然后提交 Pull Request。
-
-## 许可证
+## 许可
 
 本项目使用 PolyForm Noncommercial License 1.0.0。
-
-允许非商业学习、分享和修改；不允许商业用途。
-
-严格来说，这不是 OSI 定义下的开源许可证，而是 source-available / noncommercial 许可证。

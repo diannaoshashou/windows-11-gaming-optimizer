@@ -12,6 +12,19 @@ namespace Windows11GamingOptimizer;
 
 internal static class FileTools
 {
+    public static DirectoryCleanupPreview PreviewDirectory(string path, Action<string> log)
+    {
+        var preview = new DirectoryCleanupPreview { Path = path };
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+        {
+            log("Directory does not exist for preview: " + path);
+            return preview;
+        }
+
+        PreviewDirectoryRecursive(path, preview, log);
+        return preview;
+    }
+
     public static int CleanDirectory(string path, Action<string> log)
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
@@ -52,5 +65,47 @@ internal static class FileTools
         }
 
         return deleted;
+    }
+
+    private static void PreviewDirectoryRecursive(string path, DirectoryCleanupPreview preview, Action<string> log)
+    {
+        IEnumerable<string> items;
+        try
+        {
+            items = Directory.EnumerateFileSystemEntries(path).ToList();
+        }
+        catch (Exception ex)
+        {
+            log("Could not preview directory: " + path + " - " + ex.Message);
+            return;
+        }
+
+        foreach (var item in items)
+        {
+            try
+            {
+                var attributes = File.GetAttributes(item);
+                if ((attributes & FileAttributes.ReparsePoint) == FileAttributes.ReparsePoint)
+                {
+                    preview.SkippedReparsePointCount++;
+                    continue;
+                }
+
+                if ((attributes & FileAttributes.Directory) == FileAttributes.Directory)
+                {
+                    preview.DirectoryCount++;
+                    PreviewDirectoryRecursive(item, preview, log);
+                }
+                else
+                {
+                    preview.FileCount++;
+                    preview.TotalBytes += new FileInfo(item).Length;
+                }
+            }
+            catch (Exception ex)
+            {
+                log("Skipped temp preview item: " + item + " - " + ex.Message);
+            }
+        }
     }
 }

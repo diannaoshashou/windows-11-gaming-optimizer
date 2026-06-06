@@ -14,10 +14,12 @@ internal sealed class WindowsUpdatePauseForm : Form
 {
     private readonly NumericUpDown daysInput;
     private readonly DateTimePicker untilPicker;
+    private readonly CheckBox policyModeCheckBox;
     private bool syncing;
 
     public int PauseDays { get; private set; } = 35;
     public DateTime PauseUntil { get; private set; } = DateTime.Today.AddDays(35);
+    public bool UsePolicyMode => policyModeCheckBox.Checked;
 
     public WindowsUpdatePauseForm()
     {
@@ -64,7 +66,7 @@ internal sealed class WindowsUpdatePauseForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 2,
-            RowCount = 4,
+            RowCount = 5,
             Padding = new Padding(16, 14, 16, 8)
         };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 170));
@@ -72,6 +74,7 @@ internal sealed class WindowsUpdatePauseForm : Form
         grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
         grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 58));
         grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         daysInput = new NumericUpDown
@@ -98,6 +101,12 @@ internal sealed class WindowsUpdatePauseForm : Form
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
             Font = new Font("Microsoft YaHei UI", 10, FontStyle.Bold)
+        };
+        policyModeCheckBox = new CheckBox
+        {
+            Text = "高级 / Policy mode：写入策略键，可能显示“Managed by your organization”",
+            Dock = DockStyle.Fill,
+            AutoSize = false
         };
 
         void UpdatePreview()
@@ -140,6 +149,8 @@ internal sealed class WindowsUpdatePauseForm : Form
         grid.Controls.Add(untilPicker, 1, 1);
         grid.Controls.Add(new Label { Text = "确认结果：", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 2);
         grid.Controls.Add(preview, 1, 2);
+        grid.Controls.Add(new Label { Text = "模式：", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 3);
+        grid.Controls.Add(policyModeCheckBox, 1, 3);
 
         var buttonPanel = new FlowLayoutPanel
         {
